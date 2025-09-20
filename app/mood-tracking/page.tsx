@@ -1,264 +1,357 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { motion } from 'framer-motion';
 import Navigation from '@/components/Navigation';
 
-const moodData = [
-  { day: 'Mon', mood: 4, label: 'Happy' },
-  { day: 'Tue', mood: 3, label: 'Neutral' },
-  { day: 'Wed', mood: 2, label: 'Anxious' },
-  { day: 'Thu', mood: 1, label: 'Sad' },
-  { day: 'Fri', mood: 4, label: 'Happy' },
-  { day: 'Sat', mood: 5, label: 'Calm' },
-  { day: 'Sun', mood: 3, label: 'Neutral' },
-];
+interface MoodEntry {
+  id: string;
+  mood: string;
+  rating: number;
+  timestamp: Date;
+  notes?: string;
+}
 
-const moodEmojis = [
-  { emoji: '😡', label: 'Angry', value: 1, color: 'bg-red-100 hover:bg-red-200 border-red-300' },
-  { emoji: '😟', label: 'Anxious', value: 2, color: 'bg-orange-100 hover:bg-orange-200 border-orange-300' },
-  { emoji: '😔', label: 'Sad', value: 3, color: 'bg-yellow-100 hover:bg-yellow-200 border-yellow-300' },
-  { emoji: '😐', label: 'Neutral', value: 4, color: 'bg-blue-100 hover:bg-blue-200 border-blue-300' },
-  { emoji: '😊', label: 'Happy', value: 5, color: 'bg-green-100 hover:bg-green-200 border-green-300' },
-];
-
-const journalEntries = [
-  {
-    day: 'Monday',
-    mood: '😟',
-    entry: 'Felt stressed about exams. Took a 10-minute walk which helped clear my mind.',
-    color: 'bg-orange-50 border-orange-200'
+const moodTypes = [
+  { 
+    emoji: '😡', 
+    label: 'Angry', 
+    value: 'angry', 
+    color: 'bg-red-100 hover:bg-red-200 border-red-300',
+    description: 'Feeling frustrated or irritated'
   },
-  {
-    day: 'Wednesday',
-    mood: '😊',
-    entry: 'Relaxed after a walk in nature. The fresh air really lifted my spirits.',
-    color: 'bg-green-50 border-green-200'
+  { 
+    emoji: '😰', 
+    label: 'Anxious', 
+    value: 'anxious', 
+    color: 'bg-orange-100 hover:bg-orange-200 border-orange-300',
+    description: 'Feeling worried or nervous'
   },
-  {
-    day: 'Friday',
-    mood: '😊',
-    entry: 'Excited to hang out with friends. Social connections always make me feel better.',
-    color: 'bg-blue-50 border-blue-200'
-  }
-];
-
-const tips = [
-  {
-    icon: '💙',
-    title: 'Every feeling is valid',
-    description: 'Your emotions are important and deserve acknowledgment.',
-    color: 'bg-blue-50 border-blue-200'
+  { 
+    emoji: '😔', 
+    label: 'Sad', 
+    value: 'sad', 
+    color: 'bg-yellow-100 hover:bg-yellow-200 border-yellow-300',
+    description: 'Feeling down or melancholy'
   },
-  {
-    icon: '🌱',
-    title: 'Small steps lead to big progress',
-    description: 'Celebrate the little victories along your wellness journey.',
-    color: 'bg-green-50 border-green-200'
+  { 
+    emoji: '😐', 
+    label: 'Neutral', 
+    value: 'neutral', 
+    color: 'bg-blue-100 hover:bg-blue-200 border-blue-300',
+    description: 'Feeling balanced or indifferent'
   },
-  {
-    icon: '🧘',
-    title: 'Take a moment to breathe and reflect',
-    description: 'Mindfulness can help you stay grounded and present.',
-    color: 'bg-purple-50 border-purple-200'
+  { 
+    emoji: '😊', 
+    label: 'Happy', 
+    value: 'happy', 
+    color: 'bg-green-100 hover:bg-green-200 border-green-300',
+    description: 'Feeling joyful or content'
+  },
+  { 
+    emoji: '😌', 
+    label: 'Calm', 
+    value: 'calm', 
+    color: 'bg-purple-100 hover:bg-purple-200 border-purple-300',
+    description: 'Feeling peaceful or relaxed'
+  },
+  { 
+    emoji: '😤', 
+    label: 'Stressed', 
+    value: 'stressed', 
+    color: 'bg-pink-100 hover:bg-pink-200 border-pink-300',
+    description: 'Feeling overwhelmed or pressured'
+  },
+  { 
+    emoji: '🤗', 
+    label: 'Grateful', 
+    value: 'grateful', 
+    color: 'bg-indigo-100 hover:bg-indigo-200 border-indigo-300',
+    description: 'Feeling thankful or appreciative'
   }
 ];
 
 export default function MoodTracking() {
-  const [selectedMood, setSelectedMood] = useState<number | null>(null);
+  const [selectedMood, setSelectedMood] = useState<string | null>(null);
+  const [rating, setRating] = useState<number>(50);
+  const [notes, setNotes] = useState<string>('');
+  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const [recentEntries, setRecentEntries] = useState<MoodEntry[]>([]);
 
-  const handleMoodSelect = (value: number) => {
-    setSelectedMood(value);
+  // Load recent entries from localStorage
+  useEffect(() => {
+    const savedEntries = localStorage.getItem('moodEntries');
+    if (savedEntries) {
+      const entries = JSON.parse(savedEntries).map((entry: any) => ({
+        ...entry,
+        timestamp: new Date(entry.timestamp)
+      }));
+      setRecentEntries(entries.slice(-5).reverse()); // Show last 5 entries
+    }
+  }, []);
+
+  const handleMoodSelect = (moodValue: string) => {
+    setSelectedMood(moodValue);
+    setIsSubmitted(false);
   };
 
-  const handleLogMood = () => {
+  const handleRatingChange = (newRating: number) => {
+    setRating(newRating);
+  };
+
+  const handleSubmit = () => {
     if (selectedMood) {
-      alert(`Mood logged: ${moodEmojis.find(m => m.value === selectedMood)?.label}`);
-      setSelectedMood(null);
+      const newEntry: MoodEntry = {
+        id: Date.now().toString(),
+        mood: selectedMood,
+        rating: rating,
+        timestamp: new Date(),
+        notes: notes.trim() || undefined
+      };
+
+      // Save to localStorage
+      const existingEntries = JSON.parse(localStorage.getItem('moodEntries') || '[]');
+      const updatedEntries = [...existingEntries, newEntry];
+      localStorage.setItem('moodEntries', JSON.stringify(updatedEntries));
+
+      // Update recent entries display
+      setRecentEntries(prev => [newEntry, ...prev.slice(0, 4)]);
+      
+      setIsSubmitted(true);
+      
+      // Reset form after a delay
+      setTimeout(() => {
+        setSelectedMood(null);
+        setRating(50);
+        setNotes('');
+        setIsSubmitted(false);
+      }, 2000);
     }
   };
 
-  return (
-    <main className="min-h-screen">
-      <Navigation />
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
-      {/* Header Section */}
-      <section className="pt-20 pb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-5xl md:text-6xl font-bold text-gray-900 mb-6">
-            Track Your Mood.{' '}
-            <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              Understand Yourself Better.
-            </span>
-          </h1>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
-            Log your emotions daily and see your progress over time. 
-            Building awareness of your emotional patterns can help you develop better coping strategies.
-          </p>
-        </div>
-      </section>
+  const getMoodColor = (mood: string) => {
+    const moodType = moodTypes.find(m => m.value === mood);
+    return moodType ? moodType.color.split(' ')[0] : 'bg-gray-100';
+  };
 
-      {/* Mood Input Section */}
-      <section className="py-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-white rounded-3xl shadow-xl p-8 border border-gray-100">
-            <h2 className="text-3xl font-bold text-center text-gray-900 mb-8">
-              How are you feeling today?
-            </h2>
-            
-            <div className="flex justify-center space-x-4 mb-8">
-              {moodEmojis.map((mood) => (
-                <button
+  const getMoodEmoji = (mood: string) => {
+    const moodType = moodTypes.find(m => m.value === mood);
+    return moodType ? moodType.emoji : '😐';
+  };
+
+  const getMoodLabel = (mood: string) => {
+    const moodType = moodTypes.find(m => m.value === mood);
+    return moodType ? moodType.label : 'Unknown';
+  };
+
+  return (
+    <main className="min-h-screen bg-gradient-soft">
+      <Navigation />
+      
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {/* Header Section */}
+        <motion.div 
+          className="text-center mb-12"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        >
+          <h1 className="text-4xl md:text-5xl font-bold gradient-text mb-4">
+            Track Your Mood
+          </h1>
+          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+            Log your emotions and see your progress over time. Every entry helps you understand yourself better.
+          </p>
+        </motion.div>
+
+        {/* Mood Input Form */}
+        <motion.div 
+          className="card mb-8"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.2 }}
+        >
+          <h2 className="text-2xl font-semibold text-gray-800 mb-6 text-center">
+            How are you feeling right now?
+          </h2>
+          
+          {/* Mood Selection */}
+          <div className="mb-8">
+            <h3 className="text-lg font-medium text-gray-700 mb-4">Select your mood:</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {moodTypes.map((mood) => (
+                <motion.button
                   key={mood.value}
                   onClick={() => handleMoodSelect(mood.value)}
-                  className={`w-20 h-20 rounded-2xl border-2 transition-all duration-300 transform hover:scale-110 ${
+                  className={`p-4 rounded-xl border-2 transition-all duration-300 transform hover:scale-105 ${
                     selectedMood === mood.value
-                      ? `${mood.color} border-current shadow-lg scale-110`
+                      ? `${mood.color} border-current shadow-lg scale-105`
                       : `${mood.color} border-gray-200 hover:shadow-md`
                   }`}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                 >
-                  <div className="text-4xl mb-1">{mood.emoji}</div>
-                  <div className="text-xs font-medium text-gray-700">{mood.label}</div>
-                </button>
+                  <div className="text-3xl mb-2">{mood.emoji}</div>
+                  <div className="text-sm font-medium text-gray-700">{mood.label}</div>
+                  <div className="text-xs text-gray-500 mt-1">{mood.description}</div>
+                </motion.button>
               ))}
             </div>
-
-            <div className="text-center">
-              <button
-                onClick={handleLogMood}
-                disabled={!selectedMood}
-                className="bg-gradient-to-r from-blue-500 to-purple-600 text-white px-8 py-4 rounded-2xl font-semibold text-lg hover:shadow-lg transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
-              >
-                Log Today's Mood
-              </button>
-            </div>
           </div>
-        </div>
-      </section>
 
-      {/* Mood Chart Section */}
-      <section className="py-16">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-white rounded-3xl shadow-xl p-8 border border-gray-100">
-            <h2 className="text-3xl font-bold text-center text-gray-900 mb-8">
-              Mood Over the Past Week
-            </h2>
-            
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={moodData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis 
-                    dataKey="day" 
-                    stroke="#6b7280"
-                    fontSize={14}
-                    fontWeight={500}
-                  />
-                  <YAxis 
-                    stroke="#6b7280"
-                    fontSize={14}
-                    fontWeight={500}
-                    domain={[0, 5]}
-                    tickCount={6}
-                    tickFormatter={(value) => {
-                      const mood = moodEmojis.find(m => m.value === value);
-                      return mood ? mood.emoji : '';
-                    }}
-                  />
-                  <Tooltip 
-                    content={({ active, payload, label }) => {
-                      if (active && payload && payload.length) {
-                        const data = payload[0].payload;
-                        return (
-                          <div className="bg-white p-4 rounded-lg shadow-lg border border-gray-200">
-                            <p className="font-semibold text-gray-900">{label}</p>
-                            <p className="text-lg">{data.label}</p>
-                            <p className="text-sm text-gray-600">Mood Level: {data.mood}/5</p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="mood" 
-                    stroke="#3b82f6" 
-                    strokeWidth={3}
-                    dot={{ fill: '#3b82f6', strokeWidth: 2, r: 6 }}
-                    activeDot={{ r: 8, stroke: '#3b82f6', strokeWidth: 2 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Mood Journal Section */}
-      <section className="py-16">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
-            Recent Reflections
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {journalEntries.map((entry, index) => (
-              <div key={index} className={`rounded-2xl p-6 border-2 ${entry.color} hover:shadow-lg transition-all duration-300`}>
-                <div className="flex items-center mb-4">
-                  <span className="text-3xl mr-3">{entry.mood}</span>
-                  <h3 className="text-xl font-semibold text-gray-900">{entry.day}</h3>
-                </div>
-                <p className="text-gray-700 leading-relaxed">{entry.entry}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Tips & Encouragement Section */}
-      <section className="py-16">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
-            Gentle Reminders
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {tips.map((tip, index) => (
-              <div key={index} className={`rounded-2xl p-6 border-2 ${tip.color} hover:shadow-lg transition-all duration-300 transform hover:scale-105`}>
-                <div className="text-4xl mb-4">{tip.icon}</div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">{tip.title}</h3>
-                <p className="text-gray-700 leading-relaxed">{tip.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Call-to-Action Section */}
-      <section className="py-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-gradient-to-r from-blue-500 to-purple-600 rounded-3xl p-12 text-center text-white shadow-2xl">
-            <h2 className="text-4xl font-bold mb-6">
-              Want to talk about how you're feeling?
-            </h2>
-            <p className="text-xl mb-8 opacity-90">
-              Our AI therapist is here to listen and provide support whenever you need it.
-            </p>
-            <Link 
-              href="/"
-              className="inline-block bg-white text-blue-600 px-8 py-4 rounded-2xl font-semibold text-lg hover:shadow-lg transition-all duration-300 transform hover:scale-105"
+          {/* Rating Slider */}
+          {selectedMood && (
+            <motion.div 
+              className="mb-8"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              transition={{ duration: 0.3 }}
             >
-              Chat with AI Therapist
-            </Link>
-          </div>
-        </div>
-      </section>
+              <h3 className="text-lg font-medium text-gray-700 mb-4">
+                Rate the intensity (1-100): {rating}
+              </h3>
+              <div className="relative">
+                <input
+                  type="range"
+                  min="1"
+                  max="100"
+                  value={rating}
+                  onChange={(e) => handleRatingChange(parseInt(e.target.value))}
+                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer slider"
+                />
+                <div className="flex justify-between text-sm text-gray-500 mt-2">
+                  <span>Very Low (1)</span>
+                  <span>Very High (100)</span>
+                </div>
+              </div>
+            </motion.div>
+          )}
 
-      {/* Footer spacing */}
-      <div className="pb-16"></div>
+          {/* Notes Section */}
+          {selectedMood && (
+            <motion.div 
+              className="mb-8"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              transition={{ duration: 0.3, delay: 0.1 }}
+            >
+              <h3 className="text-lg font-medium text-gray-700 mb-4">
+                Optional notes (what's contributing to this mood?):
+              </h3>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Share what's on your mind..."
+                className="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-ai-purple focus:border-transparent resize-none"
+                rows={3}
+              />
+            </motion.div>
+          )}
+
+          {/* Submit Button */}
+          {selectedMood && (
+            <motion.div 
+              className="text-center"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.2 }}
+            >
+              <button
+                onClick={handleSubmit}
+                disabled={isSubmitted}
+                className="bg-gradient-to-r from-ai-purple to-ai-green text-white px-8 py-4 rounded-xl font-semibold text-lg hover:shadow-lg transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              >
+                {isSubmitted ? '✓ Mood Logged!' : 'Log My Mood'}
+              </button>
+            </motion.div>
+          )}
+        </motion.div>
+
+        {/* Recent Entries */}
+        {recentEntries.length > 0 && (
+          <motion.div 
+            className="card mb-8"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.4 }}
+          >
+            <h2 className="text-2xl font-semibold text-gray-800 mb-6">Recent Entries</h2>
+            <div className="space-y-4">
+              {recentEntries.map((entry) => (
+                <motion.div
+                  key={entry.id}
+                  className={`p-4 rounded-xl border-l-4 ${getMoodColor(entry.mood)} border-current`}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <span className="text-2xl">{getMoodEmoji(entry.mood)}</span>
+                      <div>
+                        <h3 className="font-medium text-gray-800">{getMoodLabel(entry.mood)}</h3>
+                        <p className="text-sm text-gray-600">
+                          {entry.timestamp.toLocaleDateString()} at {entry.timestamp.toLocaleTimeString()}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-lg font-semibold text-gray-800">{entry.rating}/100</div>
+                      <div className="w-16 h-2 bg-gray-200 rounded-full">
+                        <div 
+                          className="h-2 bg-gradient-to-r from-ai-purple to-ai-green rounded-full"
+                          style={{ width: `${entry.rating}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                  {entry.notes && (
+                    <p className="mt-2 text-gray-700 text-sm italic">"{entry.notes}"</p>
+                  )}
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Call-to-Action */}
+        <motion.div 
+          className="text-center"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.6 }}
+        >
+          <Link 
+            href="/dashboard"
+            className="btn-primary inline-block"
+          >
+            View Your Progress Dashboard
+          </Link>
+        </motion.div>
       </div>
+
+      <style jsx>{`
+        .slider::-webkit-slider-thumb {
+          appearance: none;
+          height: 20px;
+          width: 20px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #8B5CF6, #10B981);
+          cursor: pointer;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .slider::-moz-range-thumb {
+          height: 20px;
+          width: 20px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #8B5CF6, #10B981);
+          cursor: pointer;
+          border: none;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+      `}</style>
     </main>
   );
 }

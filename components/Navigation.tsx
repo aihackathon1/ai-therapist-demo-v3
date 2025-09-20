@@ -25,8 +25,8 @@ export default function Navigation() {
               <Link href="/#about" className="text-gray-700 hover:text-ai-purple px-3 py-2 text-sm font-medium transition-colors">
                 About Us
               </Link>
-              <Link href="/#features" className="text-gray-700 hover:text-ai-purple px-3 py-2 text-sm font-medium transition-colors">
-                Features
+              <Link href="/exercise" className="text-gray-700 hover:text-ai-purple px-3 py-2 text-sm font-medium transition-colors">
+                Exercise
               </Link>
               <Link href="/#community" className="text-gray-700 hover:text-ai-purple px-3 py-2 text-sm font-medium transition-colors">
                 Community
@@ -119,8 +119,8 @@ export default function Navigation() {
                   <Link href="/#about" className="text-gray-700 hover:text-ai-purple block px-3 py-2 text-base font-medium">
                     About Us
                   </Link>
-                  <Link href="/#features" className="text-gray-700 hover:text-ai-purple block px-3 py-2 text-base font-medium">
-                    Features
+                  <Link href="/exercise" className="text-gray-700 hover:text-ai-purple block px-3 py-2 text-base font-medium">
+                    Exercise
                   </Link>
                   <Link href="/#community" className="text-gray-700 hover:text-ai-purple block px-3 py-2 text-base font-medium">
                     Community
